@@ -1,0 +1,6 @@
+SpeechRecognition==3.10.0
+pywin32==306
+ollama==0.1.9
+selenium==4.15.2
+webdriver-manager==4.0.1
+pyaudio==0.2.13
