@@ -14,7 +14,7 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 
 # ================== CONFIG ==================
-WAKE_WORDS = ["hey kiki", "hay kiki","hi kiki", "hello kiki"]
+WAKE_WORDS = ["hey kiki","hi kiki", "hello kiki"]
 
 APP_PATHS = {
     "chrome": r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -33,7 +33,7 @@ PROCESS_NAMES = {
     "chrome": "chrome.exe",
     "brave": "brave.exe",
     "notepad": "notepad.exe",
-    "calculator": "calculator.exe",
+    "calculator": "calc.exe",
     "cmd": "cmd.exe",
     "explorer": "explorer.exe",
     "vlc": "vlc.exe"
@@ -88,7 +88,7 @@ def assistant_speaks(text):
     is_speaking = True
     print("Kiki:", text)
 
-    MAX_CHARS = 200
+    MAX_CHARS = 300
     chunks = []
 
     while len(text) > MAX_CHARS:
@@ -103,7 +103,7 @@ def assistant_speaks(text):
     for chunk in chunks:
         if chunk.strip():
             speaker.Speak(chunk, 1)  # async
-            time.sleep(0.15)
+            time.sleep(0.05)
 
     is_speaking = False
 
@@ -128,11 +128,11 @@ with mic as source:
 
 
 # ================== LISTEN ==================
-def listen_fast(limit=8):
+def listen_fast(limit=6):
     global listen_counter
 
     if is_speaking:
-        time.sleep(0.3)
+        time.sleep(0.2)
         return ""
     
     try:
@@ -145,9 +145,9 @@ def listen_fast(limit=8):
             print("🔄 Mic reset")
 
         with mic as source:
-            audio = r.listen(source, timeout=3, phrase_time_limit=limit)
+            audio = r.listen(source, timeout=2, phrase_time_limit=limit)
 
-        if len(audio.frame_data) < 5000:
+        if len(audio.frame_data) < 3000:
             return ""
         
         text = r.recognize_google(audio, language="en-IN").lower()
@@ -156,11 +156,10 @@ def listen_fast(limit=8):
         return text
 
     except sr.WaitTimeoutError:
-        print("🔇 Silence detected")
+        # quick return when no input
         return ""
 
     except sr.UnknownValueError:
-        print("❌ Could not understand")
         return ""
 
     except Exception as e:
@@ -190,26 +189,12 @@ def offline_ai_reply(prompt):
 
 # ================== YOUTUBE ==================
 def play_youtube_video(query):
+    # Avoid launching Selenium/Chromedriver (slow) — open YouTube search directly
     assistant_speaks(f"Playing {query} on YouTube")
+    q = query.replace(" ", "+")
+    open_in_chrome(f"https://www.youtube.com/results?search_query={q}")
 
-    options = webdriver.ChromeOptions()
-    options.add_argument("--disable-notifications")
-    options.add_argument("--start-maximized")
 
-    driver = webdriver.Chrome(
-        service=Service(ChromeDriverManager().install()),
-        options=options
-    )
-
-    driver.get("https://www.youtube.com")
-    time.sleep(2)
-
-    search = driver.find_element(By.NAME, "search_query")
-    search.send_keys(query)
-    search.send_keys(Keys.RETURN)
-
-    time.sleep(3)
-    driver.find_element(By.XPATH, '(//a[@id="video-title"])[1]').click()
 #===============================OPEN WEBSITE==========================
 def open_website_smart(name):
     name = name.replace(" ", "").lower()
@@ -310,13 +295,17 @@ def handle_input(text):
 def listen_for_wake():
     try:
         with mic as source:
-            audio = r.listen(source, timeout=None, phrase_time_limit=3)
+            audio = r.listen(source, timeout=2, phrase_time_limit=2)
 
         text = r.recognize_google(audio, language="en-IN").lower()
         print("Wake heard:", text)
         return any(wake in text for wake in WAKE_WORDS)
 
-    except:
+    except sr.WaitTimeoutError:
+        return False
+    except sr.UnknownValueError:
+        return False
+    except Exception:
         return False
 
 
@@ -340,8 +329,5 @@ if __name__ == "__main__":
 
                 silence = 0
                 handle_input(command)
-
-                with mic as source:
-                    r.adjust_for_ambient_noise(source, duration=0.5)
 
             assistant_speaks("Going back to sleep")
